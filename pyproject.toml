@@ -73,6 +73,8 @@ dependencies = [
     "uvicorn",
     "fastapi",
     "sse-starlette",
+    "deepspeed>=0.18.9",
+    "liger-kernel>=0.7.0",
 ]
 
 [project.scripts]
@@ -147,3 +149,6 @@ indent-style = "space"
 docstring-code-format = true
 skip-magic-trailing-comma = false
 line-ending = "auto"
+
+[tool.uv.sources]
+liger-kernel = { git = "https://github.com/linkedin/Liger-Kernel.git" }

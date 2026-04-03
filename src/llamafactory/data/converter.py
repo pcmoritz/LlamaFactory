@@ -249,15 +249,35 @@ class OpenAIDatasetConverter(DatasetConverter):
         else:
             system = example.get(self.dataset_attr.system, "") if self.dataset_attr.system else ""
 
+        # Merge consecutive user messages (e.g. follow-up prompts)
+        merged_messages = []
+        for message in messages:
+            role = message[self.dataset_attr.role_tag]
+            if (
+                merged_messages
+                and merged_messages[-1][self.dataset_attr.role_tag] == role
+                and role == self.dataset_attr.user_tag
+            ):
+                prev_content = merged_messages[-1][self.dataset_attr.content_tag] or ""
+                cur_content = message[self.dataset_attr.content_tag] or ""
+                merged_messages[-1] = dict(merged_messages[-1])
+                merged_messages[-1][self.dataset_attr.content_tag] = prev_content + "\n" + cur_content
+            else:
+                merged_messages.append(message)
+        messages = merged_messages
+
         aligned_messages = []
         tool_responses = []
         broken_data = False
         for turn_idx, message in enumerate(messages):
             role = message[self.dataset_attr.role_tag]
-            content = message[self.dataset_attr.content_tag]
+            content = message[self.dataset_attr.content_tag] or ""
+
+            if role == self.dataset_attr.assistant_tag and message.get("reasoning_content"):
+                content = "<think>\n" + message["reasoning_content"] + "\n</think>\n\n" + content
 
             if role in [self.dataset_attr.assistant_tag, self.dataset_attr.function_tag]:
-                if "tool_calls" in message and len(message["tool_calls"]) > 0:
+                if message.get("tool_calls") and len(message["tool_calls"]) > 0:
                     tool_calls_list = [tool["function"] for tool in message["tool_calls"]]
                     content = json.dumps(tool_calls_list, ensure_ascii=False)
                     role = self.dataset_attr.function_tag
@@ -281,6 +301,24 @@ class OpenAIDatasetConverter(DatasetConverter):
                     "content": content,
                 }
             )
+
+        # Flush remaining tool responses at end of conversation
+        if len(tool_responses) > 0:
+            _content = "\n</tool_response>\n<tool_response>\n".join(tool_responses)
+            aligned_messages.append(
+                {
+                    "role": Role.OBSERVATION.value,
+                    "content": _content,
+                }
+            )
+            # Add assistant turn with the tool response content as the final answer
+            aligned_messages.append(
+                {
+                    "role": Role.ASSISTANT.value,
+                    "content": _content,
+                }
+            )
+            tool_responses = []
 
         odd_tags = (Role.USER.value, Role.OBSERVATION.value)
         even_tags = (Role.ASSISTANT.value, Role.FUNCTION.value)
@@ -339,21 +377,6 @@ class OpenAIDatasetConverter(DatasetConverter):
         tools = example.get(self.dataset_attr.tools, "") if self.dataset_attr.tools else ""
         if isinstance(tools, dict) or isinstance(tools, list):
             tools = json.dumps(tools, ensure_ascii=False)
-
-        short_system_prompt = "detailed thinking off"
-        if not system:
-            if not tools:
-                system = short_system_prompt
-            else:
-                pass
-        else:
-            if not tools:
-                if "detailed thinking on" in system or "detailed thinking off" in system:
-                    pass
-                else:
-                    system += "\n" + short_system_prompt
-            else:
-                system += "\n"
 
         output = {
             "_prompt": prompt,

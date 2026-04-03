@@ -1,4 +1,19 @@
 {
+  "sft_top5_shortest_qwen3_5_27b": {
+    "file_name": "../sft_top5_shortest_chars_of_n_fixed.qwen-3.5-27b.jsonl",
+    "formatting": "openai",
+    "columns": {
+      "messages": "messages"
+    },
+    "tags": {
+      "role_tag": "role",
+      "content_tag": "content",
+      "user_tag": "user",
+      "assistant_tag": "assistant",
+      "observation_tag": "tool",
+      "system_tag": "system"
+    }
+  },
   "identity": {
     "file_name": "identity.json"
   },
